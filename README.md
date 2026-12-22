@@ -14,7 +14,7 @@ Creates automatic breaks for NL hubs in Quinyx. Google Apps Script (`Code.gs`), 
 
 - [ ] Break rule (`MIN_HOURS_FOR_BREAK` = 6, `BREAK_TIERS`): 6 h or more → 30 min; 10.5 h or more → 45 min. Simple first version; confirm with HR/legal. Between 6 h and 10.5 h the 30-minute break applies.
 - [ ] Hub Diemen: `section` is still hard-coded as `"0"` in the schedule request. Confirm this is correct for Diemen.
-- [ ] `EXEMPT_CATEGORY_IDS`: fill with NL category IDs.
+- [x] `EXEMPT_CATEGORY_IDS`: Operator (non-flex) `711251` and Hub managers `839505` are excluded (rc, Diemen). Confirm that operators should get no break.
 - [ ] `ROUTE_EXTRA_TIME_CATEGORY_ID` and `WEEKSTART_CATEGORY_ID`: fill in, or confirm NL has no such shift types. Until then the placeholders never match, so those rules are inactive.
 - [ ] `NO_BREAK_SHIFT_NAMES`: confirm the shift names exist in NL.
 - [ ] Route-block placement rule (6 h or more → midpoint) and the Route/Weekstart name matching are carried over from the BE version; check whether they apply in NL.

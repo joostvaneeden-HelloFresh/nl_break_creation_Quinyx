@@ -21,7 +21,10 @@ const BREAK_TIERS = [
 
 // Category IDs that should never receive a break.
 // TODO: fill with the NL category IDs (look them up with debugShiftNames()).
-const EXEMPT_CATEGORY_IDS = [];
+const EXEMPT_CATEGORY_IDS = [
+  "711251", // Operator (non-flex)
+  "839505", // Hub managers
+];
 
 // Route (Extra Time) shift — 30-minute threshold rule. Placeholder until NL has this shift type.
 // TODO: NL category ID, or leave the placeholder if NL has no such shift.
