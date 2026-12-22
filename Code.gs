@@ -323,8 +323,12 @@ function determineBreaks(shifts, date) {
       continue;
     }
 
-    // Gaps between shifts do not block a break: the time in between is not work,
-    // so only the hours of the shifts themselves count towards the 6-hour threshold.
+    // Gap rule: any gap between two of the employee's shifts (even 1 minute) means no break.
+    if (hasGapBetweenShifts(eligibleShifts)) {
+      Logger.log(`Employee ${badgeNo}: gap between shifts, no break added`);
+      continue;
+    }
+
 
     // Route (Extra Time) threshold rule:
     // If the employee is only over 6h because of a Route (Extra Time) shift,
@@ -529,6 +533,22 @@ ${shiftsXml}
 // --------------------------
 // Time helpers
 // --------------------------
+
+/** True if there is any gap between the given shifts (start/end in HH:MM:SS, end before start = next day). */
+function hasGapBetweenShifts(shifts) {
+  const intervals = shifts.map(s => {
+    const beg = timeToMinutes(s.begTime);
+    let end = timeToMinutes(s.endTime);
+    if (end <= beg) end += 24 * 60;
+    return { beg, end };
+  }).sort((a, b) => a.beg - b.beg);
+  let maxEnd = -Infinity;
+  for (let i = 0; i < intervals.length; i++) {
+    if (i > 0 && intervals[i].beg > maxEnd) return true;
+    maxEnd = Math.max(maxEnd, intervals[i].end);
+  }
+  return false;
+}
 
 /** Break length in minutes for the given worked hours, from BREAK_TIERS. */
 function breakDurationMinutes(totalHours) {

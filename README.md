@@ -17,4 +17,5 @@ Creates automatic breaks for NL hubs in Quinyx. Google Apps Script (`Code.gs`), 
 - [x] `EXEMPT_CATEGORY_IDS`: Operator (non-flex) `711251`, Operator (flex) `418207` and Hub managers `839505` are excluded (rc, Diemen). Confirm that operators should get no break.
 - [ ] `ROUTE_EXTRA_TIME_CATEGORY_ID` and `WEEKSTART_CATEGORY_ID`: fill in, or confirm NL has no such shift types. Until then the placeholders never match, so those rules are inactive.
 - [ ] `NO_BREAK_SHIFT_NAMES`: confirm the shift names exist in NL.
+- [x] Gap rule: any gap (even 1 minute) between two of an employee's shifts on the day means no break.
 - [ ] Route-block placement rule (6 h or more → midpoint) and the Route/Weekstart name matching are carried over from the BE version; check whether they apply in NL.
