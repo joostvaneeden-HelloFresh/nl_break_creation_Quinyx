@@ -5,13 +5,15 @@
 // --------------------------
 const SOAP_URL = "https://api.quinyx.com/FlexForceWebServices.php";
 
-// Worked hours above which a break is required.
-// TODO: confirm the NL threshold with HR/legal (Arbeidstijdenwet: more than 5.5 hours).
-const MIN_HOURS_FOR_BREAK = 5.5;
+// Worked hours from which a break is required (6 h or more gets a break).
+const MIN_HOURS_FOR_BREAK = 6;
 
-// Length of the break in minutes.
-// TODO: confirm (Arbeidstijdenwet: at least 30 minutes; a second tier for shifts over 10 hours is not implemented).
-const BREAK_DURATION_MINUTES = 30;
+// Break length by worked hours, highest tier first.
+// 6 h or more → 30 min; 10.5 h or more → 45 min.
+const BREAK_TIERS = [
+  { minHours: 10.5, minutes: 45 },
+  { minHours: 6,    minutes: 30 },
+];
 
 // Category IDs that should never receive a break.
 // TODO: fill with the NL category IDs (look them up with debugShiftNames()).
@@ -303,6 +305,7 @@ function determineBreaks(shifts, date) {
 
     // Sum total hours across eligible shifts only
     const totalHours = eligibleShifts.reduce((sum, s) => sum + parseFloat(s.hours || 0), 0);
+    const breakMinutes = breakDurationMinutes(totalHours);
     Logger.log(`Employee ${badgeNo} | total hours: ${totalHours} | shifts: ${empShifts.length}`);
 
     if (totalHours < MIN_HOURS_FOR_BREAK) {
@@ -423,7 +426,7 @@ function determineBreaks(shifts, date) {
         // Route is 6 h or more: break at the midpoint of the route block
         Logger.log(`  Route block ${routeMinutes} min (≥6 h) → break at route midpoint`);
         breakEndMin   = Math.floor((routeStart + routeEnd) / 2);
-        breakStartMin = breakEndMin - BREAK_DURATION_MINUTES;
+        breakStartMin = breakEndMin - breakMinutes;
         if (hasSeparateSplit) targetShift = routeShiftRecord;
       } else {
         // Route is under 6 h: break at the Task/Route transition
@@ -431,12 +434,12 @@ function determineBreaks(shifts, date) {
         if (routeStart > taskStart) {
           // Task BEFORE Route: break ends at task end (falls within task)
           breakEndMin   = taskEnd;
-          breakStartMin = breakEndMin - BREAK_DURATION_MINUTES;
+          breakStartMin = breakEndMin - breakMinutes;
           if (hasSeparateSplit) targetShift = taskShiftRecord;
         } else {
           // Route BEFORE Task: break starts at task start (falls within task)
           breakStartMin = taskStart;
-          breakEndMin   = breakStartMin + BREAK_DURATION_MINUTES;
+          breakEndMin   = breakStartMin + breakMinutes;
           if (hasSeparateSplit) targetShift = taskShiftRecord;
         }
       }
@@ -445,13 +448,13 @@ function determineBreaks(shifts, date) {
       const t1 = timeToMinutes(longest.begTime);
       const t2 = timeToMinutes(longest.endTime);
       breakEndMin   = Math.floor((t1 + t2) / 2);
-      breakStartMin = breakEndMin - BREAK_DURATION_MINUTES;
+      breakStartMin = breakEndMin - breakMinutes;
     }
 
     // Safety: don't start break before the target shift begins
     if (breakStartMin < timeToMinutes(targetShift.begTime)) {
       breakStartMin = timeToMinutes(targetShift.begTime);
-      breakEndMin   = breakStartMin + BREAK_DURATION_MINUTES;
+      breakEndMin   = breakStartMin + breakMinutes;
     }
 
     const breakStart = minutesToTime(breakStartMin);
@@ -516,6 +519,12 @@ ${shiftsXml}
 // --------------------------
 // Time helpers
 // --------------------------
+
+/** Break length in minutes for the given worked hours, from BREAK_TIERS. */
+function breakDurationMinutes(totalHours) {
+  const tier = BREAK_TIERS.find(t => totalHours >= t.minHours);
+  return tier ? tier.minutes : 0;
+}
 
 /** True for shift types that must never carry the break (Quality control, Driver feedback). */
 function isNoBreakShift(categoryName) {

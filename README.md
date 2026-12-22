@@ -12,7 +12,7 @@ Creates automatic breaks for NL hubs in Quinyx. Google Apps Script (`Code.gs`), 
 
 ## Open items before go-live
 
-- [ ] `MIN_HOURS_FOR_BREAK` (5.5) and `BREAK_DURATION_MINUTES` (30): confirm with HR/legal for NL. A second tier for shifts over 10 hours is not implemented.
+- [ ] Break rule (`MIN_HOURS_FOR_BREAK` = 6, `BREAK_TIERS`): 6 h or more → 30 min; 10.5 h or more → 45 min. Simple first version; confirm with HR/legal. Between 6 h and 10.5 h the 30-minute break applies.
 - [ ] `EXEMPT_CATEGORY_IDS`: fill with NL category IDs.
 - [ ] `ROUTE_EXTRA_TIME_CATEGORY_ID` and `WEEKSTART_CATEGORY_ID`: fill in, or confirm NL has no such shift types. Until then the placeholders never match, so those rules are inactive.
 - [ ] `NO_BREAK_SHIFT_NAMES`: confirm the shift names exist in NL.
