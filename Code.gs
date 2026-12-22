@@ -3,7 +3,7 @@
 // Based on the BE script (be_break_creation_Quinyx). Every TODO must be filled in
 // (or confirmed) before the trigger is switched on.
 // --------------------------
-const SOAP_URL = "https://api.quinyx.com/FlexForceWebServices.php";
+const SOAP_URL = "https://rc.quinyx.com/FlexForceWebServices.php";
 
 // Hubs to run. Each hub needs an API key in the QUINYX_API_KEYS script property.
 // Start with one hub; add more names when they are ready.
@@ -25,11 +25,11 @@ const EXEMPT_CATEGORY_IDS = [];
 
 // Route (Extra Time) shift — 30-minute threshold rule. Placeholder until NL has this shift type.
 // TODO: NL category ID, or leave the placeholder if NL has no such shift.
-const ROUTE_EXTRA_TIME_CATEGORY_ID = "TODO_NL_ROUTE_EXTRA_TIME_ID";
+const ROUTE_EXTRA_TIME_CATEGORY_ID = "2846395";
 
 // Weekstart shift — a few minutes at the start of the week. Placeholder until NL has this shift type.
 // TODO: NL category ID, or leave the placeholder if NL has no such shift.
-const WEEKSTART_CATEGORY_ID = "TODO_NL_WEEKSTART_ID";
+const WEEKSTART_CATEGORY_ID = "418223";
 
 // Shift types that last only a few minutes: the break is never placed on these.
 // Matched case-insensitively against the shift / subshift category name.
@@ -569,7 +569,7 @@ function minutesToTime(totalMinutes) {
 // Run manually from Apps Script and read the log.
 // --------------------------
 function debugShiftNames() {
-  const DEBUG_DATE = "2026-10-19";
+  const DEBUG_DATE = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
   const hubKeys = getHubApiKeys();
   const responses = UrlFetchApp.fetchAll(hubKeys.map(h => buildScheduleRequest(DEBUG_DATE, h.apiKey)));
 
