@@ -5,6 +5,10 @@
 // --------------------------
 const SOAP_URL = "https://api.quinyx.com/FlexForceWebServices.php";
 
+// Hubs to run. Each hub needs an API key in the QUINYX_API_KEYS script property.
+// Start with one hub; add more names when they are ready.
+const ACTIVE_HUBS = ["Diemen"];
+
 // Worked hours from which a break is required (6 h or more gets a break).
 const MIN_HOURS_FOR_BREAK = 6;
 
@@ -43,25 +47,27 @@ const SKIP_FINISHED_SHIFTS = true;
 // --------------------------
 
 /**
- * Returns the list of Quinyx API keys from Script Properties.
+ * Returns [{ hub, apiKey }] for every hub in ACTIVE_HUBS.
  *
  * Set up in Apps Script:
  *   Project Settings → Script Properties → Add property
  *   Name:  QUINYX_API_KEYS
- *   Value: ["key-one","key-two"]   (JSON array of strings)
+ *   Value: {"Diemen":"key-for-diemen"}   (JSON object: hub name → API key)
  */
-function getApiKeys() {
+function getHubApiKeys() {
   const raw = PropertiesService.getScriptProperties().getProperty("QUINYX_API_KEYS");
   if (!raw) throw new Error("Script property QUINYX_API_KEYS is not set.");
+  let keyMap;
   try {
-    const keys = JSON.parse(raw);
-    if (!Array.isArray(keys) || keys.length === 0) {
-      throw new Error("QUINYX_API_KEYS must be a non-empty JSON array.");
-    }
-    return keys;
+    keyMap = JSON.parse(raw);
   } catch (e) {
     throw new Error("Could not parse QUINYX_API_KEYS: " + e.message);
   }
+  return ACTIVE_HUBS.map(hub => {
+    const apiKey = keyMap[hub];
+    if (!apiKey) throw new Error(`No API key for hub "${hub}" in QUINYX_API_KEYS.`);
+    return { hub, apiKey };
+  });
 }
 
 
@@ -82,16 +88,16 @@ function runBreakCreator() {
     cursor.setDate(cursor.getDate() + 1);
   }
 
-  const apiKeys = getApiKeys();
+  const hubKeys = getHubApiKeys();
 
-  // Build every (date × apiKey) job combination
+  // Build every (hub × date) job combination
   const jobs = [];
-  for (const apiKey of apiKeys) {
+  for (const { hub, apiKey } of hubKeys) {
     for (const date of dates) {
-      jobs.push({ date, apiKey });
+      jobs.push({ hub, date, apiKey });
     }
   }
-  Logger.log(`Running ${jobs.length} job(s): ${apiKeys.length} key(s) × ${dates.length} date(s)`);
+  Logger.log(`Running ${jobs.length} job(s): hubs ${hubKeys.map(h => h.hub).join(", ")} × ${dates.length} date(s)`);
 
   const t0 = new Date().getTime();
 
@@ -107,15 +113,15 @@ function runBreakCreator() {
   const breakMeta    = [];
 
   for (let i = 0; i < jobs.length; i++) {
-    const { date, apiKey } = jobs[i];
+    const { hub, date, apiKey } = jobs[i];
     const tParse = new Date().getTime();
     const shifts = parseScheduleResponse(scheduleResponses[i].getContentText());
-    Logger.log(`${date}: ${shifts.length} shift(s) found — parsed in ${((new Date().getTime() - tParse) / 1000).toFixed(1)}s`);
+    Logger.log(`${hub} ${date}: ${shifts.length} shift(s) found — parsed in ${((new Date().getTime() - tParse) / 1000).toFixed(1)}s`);
 
     const breaks = determineBreaks(shifts, date);
     if (breaks.length > 0) {
       breakRequests.push(buildBreakRequest(breaks, date, apiKey));
-      breakMeta.push({ date, count: breaks.length });
+      breakMeta.push({ hub, date, count: breaks.length });
     }
   }
   Logger.log(`Phase 2 done in ${((new Date().getTime() - t1) / 1000).toFixed(1)}s`);
@@ -130,7 +136,7 @@ function runBreakCreator() {
   Logger.log(`Phase 3: sending ${breakRequests.length} break update(s) in parallel...`);
   const breakResponses = UrlFetchApp.fetchAll(breakRequests);
   for (let i = 0; i < breakResponses.length; i++) {
-    Logger.log(`${breakMeta[i].date}: ${breakMeta[i].count} break(s) | HTTP ${breakResponses[i].getResponseCode()}`);
+    Logger.log(`${breakMeta[i].hub} ${breakMeta[i].date}: ${breakMeta[i].count} break(s) | HTTP ${breakResponses[i].getResponseCode()}`);
   }
   Logger.log(`Phase 3 done in ${((new Date().getTime() - t2) / 1000).toFixed(1)}s`);
 
@@ -564,23 +570,24 @@ function minutesToTime(totalMinutes) {
 // --------------------------
 function debugShiftNames() {
   const DEBUG_DATE = "2026-10-19";
-  const apiKeys = getApiKeys();
-  const responses = UrlFetchApp.fetchAll(apiKeys.map(k => buildScheduleRequest(DEBUG_DATE, k)));
+  const hubKeys = getHubApiKeys();
+  const responses = UrlFetchApp.fetchAll(hubKeys.map(h => buildScheduleRequest(DEBUG_DATE, h.apiKey)));
 
   responses.forEach((resp, idx) => {
+    const hub = hubKeys[idx].hub;
     const shifts = parseScheduleResponse(resp.getContentText());
     const emptyName = shifts.filter(s => !s.categoryName).length;
-    Logger.log(`Key ${idx + 1} | ${DEBUG_DATE}: ${shifts.length} shift(s), ${emptyName} without a top-level categoryName`);
+    Logger.log(`${hub} | ${DEBUG_DATE}: ${shifts.length} shift(s), ${emptyName} without a top-level categoryName`);
 
     const categories = {};
     shifts.forEach(s => { categories[s.categoryId] = s.categoryName || "(empty)"; });
-    Logger.log(`Key ${idx + 1} | categoryId -> categoryName: ${JSON.stringify(categories)}`);
+    Logger.log(`${hub} | categoryId -> categoryName: ${JSON.stringify(categories)}`);
 
     shifts.forEach(s => {
       let minutes = timeToMinutes(s.endTime) - timeToMinutes(s.begTime);
       if (minutes <= 0) minutes += 24 * 60;
       if (minutes <= 30 || isNoBreakShift(s.categoryName)) {
-        Logger.log(`Key ${idx + 1} | short/QC shift: employee ${s.badgeNo}, categoryId ${s.categoryId}, name "${s.categoryName}", ${s.begTime}-${s.endTime}, break ${s.begBreak || "-"}-${s.endBreak || "-"}`);
+        Logger.log(`${hub} | short/QC shift: employee ${s.badgeNo}, categoryId ${s.categoryId}, name "${s.categoryName}", ${s.begTime}-${s.endTime}, break ${s.begBreak || "-"}-${s.endBreak || "-"}`);
       }
     });
   });
