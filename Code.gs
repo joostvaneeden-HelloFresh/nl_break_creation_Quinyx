@@ -23,6 +23,7 @@ const BREAK_TIERS = [
 // TODO: fill with the NL category IDs (look them up with debugShiftNames()).
 const EXEMPT_CATEGORY_IDS = [
   "711251", // Operator (non-flex)
+  "418207", // Operator (flex)
   "839505", // Hub managers
 ];
 
